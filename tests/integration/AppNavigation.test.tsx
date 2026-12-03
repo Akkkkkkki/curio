@@ -1688,6 +1688,60 @@ describe('App Integration Tests', () => {
       expect(window.sessionStorage.getItem('curio_public_browse')).toBeNull();
     });
 
+    it('continues browsing in-memory when sessionStorage is blocked', async () => {
+      const { ThemeProvider } = await import('@/theme');
+      const sessionStorageDescriptor = Object.getOwnPropertyDescriptor(window, 'sessionStorage');
+      const blockedSessionStorage = {
+        get length() {
+          return 0;
+        },
+        clear: vi.fn(),
+        getItem: vi.fn(() => {
+          throw new Error('sessionStorage blocked');
+        }),
+        key: vi.fn(() => null),
+        removeItem: vi.fn(),
+        setItem: vi.fn(() => {
+          throw new Error('sessionStorage blocked');
+        }),
+      } as Storage;
+
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        value: blockedSessionStorage,
+      });
+
+      try {
+        render(
+          <MemoryRouter initialEntries={['/']}>
+            <ThemeProvider>
+              <LanguageProvider>
+                <AppContent />
+              </LanguageProvider>
+            </ThemeProvider>
+          </MemoryRouter>,
+        );
+
+        const exploreCta = await screen.findByTestId('cta-secondary-explore-sample');
+        await waitFor(() => {
+          expect(vi.mocked(db.fetchCloudCollections)).toHaveBeenCalled();
+        });
+
+        fireEvent.click(exploreCta);
+
+        await waitFor(() => {
+          expect(screen.getByRole('heading', { name: 'The Vinyl Vault' })).toBeInTheDocument();
+        });
+        expect(screen.queryByTestId('access-gate')).not.toBeInTheDocument();
+        expect(blockedSessionStorage.getItem).toHaveBeenCalledWith('curio_public_browse');
+        expect(blockedSessionStorage.setItem).toHaveBeenCalledWith('curio_public_browse', '1');
+      } finally {
+        if (sessionStorageDescriptor) {
+          Object.defineProperty(window, 'sessionStorage', sessionStorageDescriptor);
+        }
+      }
+    });
+
     // Codex review on #518: the Explore CTA is live while getSession() is still
     // pending, so a returning signed-in visitor who taps it during that window
     // looks signed-out (user is null) for a tick. The durable latch must not be
