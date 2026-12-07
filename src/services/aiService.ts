@@ -141,7 +141,10 @@ const fetchAiCapabilities = async (): Promise<AiCapabilities> => {
       metadataAnalysisAvailable: payload?.metadataAnalysisAvailable ?? fallback,
       fieldSuggestionsAvailable: payload?.fieldSuggestionsAvailable ?? fallback,
       storyPromptsAvailable: payload?.storyPromptsAvailable ?? fallback,
-      imageEditingAvailable: payload?.imageEditingAvailable ?? fallback,
+      // Private-photo enhancement must fail closed: legacy health responses
+      // only prove Gemini is configured, not that image editing was explicitly
+      // opted in server-side (CUR-183).
+      imageEditingAvailable: payload?.imageEditingAvailable === true,
     };
   } catch {
     // Rethrow so loadAiCapabilities can tell "health says unavailable" from
