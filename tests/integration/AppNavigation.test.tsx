@@ -1688,6 +1688,48 @@ describe('App Integration Tests', () => {
       expect(window.sessionStorage.getItem('curio_public_browse')).toBeNull();
     });
 
+    it('keeps anonymous sample browsing usable when sessionStorage is unavailable', async () => {
+      const { ThemeProvider } = await import('@/theme');
+      const originalSessionStorage = window.sessionStorage;
+      const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'sessionStorage');
+      let unmount = () => undefined;
+
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new Error('sessionStorage blocked');
+        },
+      });
+
+      try {
+        ({ unmount } = render(
+          <MemoryRouter initialEntries={['/collection/sample-vinyl']}>
+            <ThemeProvider>
+              <LanguageProvider>
+                <AppContent />
+              </LanguageProvider>
+            </ThemeProvider>
+          </MemoryRouter>,
+        ));
+
+        await waitFor(() => {
+          expect(screen.getByRole('heading', { name: 'The Vinyl Vault' })).toBeInTheDocument();
+        });
+        expect(screen.queryByTestId('access-gate')).not.toBeInTheDocument();
+      } finally {
+        unmount();
+        Object.defineProperty(
+          window,
+          'sessionStorage',
+          originalDescriptor ?? {
+            configurable: true,
+            writable: true,
+            value: originalSessionStorage,
+          },
+        );
+      }
+    });
+
     // Codex review on #518: the Explore CTA is live while getSession() is still
     // pending, so a returning signed-in visitor who taps it during that window
     // looks signed-out (user is null) for a tick. The durable latch must not be
