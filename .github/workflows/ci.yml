@@ -15,7 +15,9 @@ permissions:
 jobs:
   test:
     name: Format / Unit / Build / E2E
-    runs-on: ubuntu-latest
+    # Playwright 1.56.x does not support Ubuntu 26.04 browser dependency
+    # installs yet; pin the runner until the suite upgrades past that support gap.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
