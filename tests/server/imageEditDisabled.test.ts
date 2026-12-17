@@ -75,6 +75,19 @@ describe('AI photo enhancement disabled by default (CUR-183)', () => {
     expect(body.storyPromptsAvailable).toBe(true);
   });
 
+  it('health reports imageEditingAvailable:false when the server flag is explicitly false', () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    vi.stubEnv('AI_IMAGE_EDIT_ENABLED', 'false');
+    const res = makeRes();
+
+    healthHandler({ method: 'GET', headers: {} }, res);
+
+    expect(res.statusCode).toBe(200);
+    const body = res.body as Record<string, boolean>;
+    expect(body.imageEditingAvailable).toBe(false);
+    expect(body.metadataAnalysisAvailable).toBe(true);
+  });
+
   it('health reports imageEditingAvailable:true only when the server flag opts in', () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
     vi.stubEnv('AI_IMAGE_EDIT_ENABLED', 'true');
@@ -88,6 +101,20 @@ describe('AI photo enhancement disabled by default (CUR-183)', () => {
   it('enhance endpoint refuses with 503 before any work when the flag is unset', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
     vi.stubEnv('AI_IMAGE_EDIT_ENABLED', undefined as unknown as string);
+    const res = makeRes();
+
+    await enhanceHandler(
+      { method: 'POST', headers: {}, body: { imageBase64: 'BASE64', strength: 'subtle' } },
+      res,
+    );
+
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ error: 'Image enhancement is disabled' });
+  });
+
+  it('enhance endpoint refuses with 503 when the flag is explicitly false', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    vi.stubEnv('AI_IMAGE_EDIT_ENABLED', 'false');
     const res = makeRes();
 
     await enhanceHandler(
