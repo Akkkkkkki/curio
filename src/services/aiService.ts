@@ -141,7 +141,10 @@ const fetchAiCapabilities = async (): Promise<AiCapabilities> => {
       metadataAnalysisAvailable: payload?.metadataAnalysisAvailable ?? fallback,
       fieldSuggestionsAvailable: payload?.fieldSuggestionsAvailable ?? fallback,
       storyPromptsAvailable: payload?.storyPromptsAvailable ?? fallback,
-      imageEditingAvailable: payload?.imageEditingAvailable ?? fallback,
+      // Image editing sends a private photo to a third-party model and is
+      // disabled by default. Do not let the legacy geminiConfigured fallback
+      // enable it; the server must opt in explicitly with imageEditingAvailable.
+      imageEditingAvailable: payload?.imageEditingAvailable === true,
     };
   } catch {
     // Rethrow so loadAiCapabilities can tell "health says unavailable" from
