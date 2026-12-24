@@ -1668,6 +1668,59 @@ describe('App Integration Tests', () => {
       expect(screen.queryByTestId('access-gate')).not.toBeInTheDocument();
     });
 
+    it('keeps the in-memory latch when sessionStorage is blocked', async () => {
+      const { ThemeProvider } = await import('@/theme');
+      const originalSessionStorage = window.sessionStorage;
+      const blockedSessionStorage = {
+        getItem: vi.fn(() => {
+          throw new Error('sessionStorage blocked');
+        }),
+        setItem: vi.fn(() => {
+          throw new Error('sessionStorage blocked');
+        }),
+      } as unknown as Storage;
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        value: blockedSessionStorage,
+      });
+
+      try {
+        render(
+          <MemoryRouter initialEntries={['/collection/sample-vinyl']}>
+            <ThemeProvider>
+              <LanguageProvider>
+                <AppContent />
+              </LanguageProvider>
+            </ThemeProvider>
+          </MemoryRouter>,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByRole('heading', { name: 'The Vinyl Vault' })).toBeInTheDocument();
+        });
+        await waitFor(() => {
+          expect(blockedSessionStorage.setItem).toHaveBeenCalledWith('curio_public_browse', '1');
+        });
+
+        // Storage persistence failed, but the current AppContent instance still
+        // remembers that the visitor is browsing public content.
+        const bottomNav = screen.getByRole('navigation', { name: 'Primary' });
+        fireEvent.click(within(bottomNav).getByRole('link', { name: /home/i }));
+
+        await waitFor(() => {
+          expect(
+            screen.getByRole('heading', { name: /start your museum with one thing you love/i }),
+          ).toBeInTheDocument();
+        });
+        expect(screen.queryByTestId('access-gate')).not.toBeInTheDocument();
+      } finally {
+        Object.defineProperty(window, 'sessionStorage', {
+          configurable: true,
+          value: originalSessionStorage,
+        });
+      }
+    });
+
     it('still greets a visitor who has never explored with the gate (empty sessionStorage)', async () => {
       const { ThemeProvider } = await import('@/theme');
       // beforeEach cleared sessionStorage: no prior exploration this session.
